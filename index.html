@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f1720">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Projektitaulu</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#15191e; --muted:#66707c; --line:#e2e5e9;
+    --green:#1a9e5c; --yellow:#e0a100; --red:#d93a2b; --attn:#d93a2b; --link:#2f5fb3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1720; --card:#18212b; --ink:#e9edf1; --muted:#98a3ae; --line:#28323d; --link:#8fb3ee; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink);
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { padding:14px 16px 6px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  h1 { font-size:22px; margin:0; }
+  #updated { color:var(--muted); font-size:13px; margin-left:auto; }
+  #updated.old { color:var(--red); font-weight:600; }
+  .refresh { font-size:14px; font-weight:600; padding:6px 14px; border-radius:999px; border:1px solid var(--line);
+    background:var(--card); color:var(--ink); cursor:pointer; }
+  .refresh:disabled { opacity:.55; }
+  .summary { display:flex; gap:8px; padding:0 16px 10px; flex-wrap:wrap; }
+  .pill { font-size:13px; font-weight:600; padding:3px 9px; border-radius:999px; background:var(--card); border:1px solid var(--line); }
+  main { padding:0 10px 40px; max-width:760px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; margin-bottom:6px; }
+  .card > summary { list-style:none; cursor:pointer; padding:9px 11px; color:var(--ink); }
+  .card > summary::-webkit-details-marker { display:none; }
+  .card[open] > summary { border-bottom:1px solid var(--line); }
+  .body { padding:2px 11px 10px; }
+  .row { display:flex; align-items:center; gap:8px; }
+  .light { width:12px; height:12px; border-radius:50%; flex:none; }
+  .light.green { background:var(--green); } .light.yellow { background:var(--yellow); } .light.red { background:var(--red); } .light.owner { background:var(--link); } .light.queue { background:#9aa3ad; }
+  .light.yellow.live { animation: p 1.6s infinite; } @keyframes p { 50% { opacity:.4; } }
+  .name { font-size:15px; font-weight:650; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pct { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; flex:none; }
+  .attn { flex:none; width:18px; height:18px; border-radius:50%; background:var(--attn); color:#fff; font-weight:800;
+    display:grid; place-items:center; font-size:12px; }
+  .bar { height:4px; border-radius:2px; background:var(--line); margin:6px 0 4px 20px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--link); border-radius:2px; }
+  .state { color:var(--muted); font-size:12px; margin-left:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .counts { color:var(--muted); font-size:12px; margin-top:8px; }
+  .hint { color:var(--muted); font-size:12px; padding:0 16px 8px; }
+  .box { margin:8px 0 0; padding:8px 10px; border-radius:8px; background:var(--bg); font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .box.attnbox { border-left:4px solid var(--attn); }
+  .who { font-weight:650; font-size:13px; color:var(--muted); margin-bottom:2px; white-space:normal; }
+  details { margin-top:8px; font-size:14px; }
+  summary { cursor:pointer; color:var(--link); }
+  ul { margin:6px 0 0; padding-left:20px; } li { margin:2px 0; }
+  a { color:var(--link); }
+  .muted { color:var(--muted); }
+  #gate { max-width:360px; margin:15vh auto 0; padding:0 20px; text-align:center; }
+  #gate input { width:100%; font-size:17px; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); margin:14px 0 10px; }
+  #gate button, .btn { font-size:16px; padding:11px 18px; border-radius:10px; border:0; background:var(--ink); color:var(--bg); font-weight:600; width:100%; }
+  #gate .err { color:var(--red); min-height:1.4em; }
+  .foot { text-align:center; padding:10px; }
+  .foot button { background:none; border:0; color:var(--muted); font-size:13px; text-decoration:underline; }
+  code { font: 13px ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<div id="gate" hidden>
+  <h1>Projektitaulu</h1>
+  <form id="f"><input id="pw" type="password" autocomplete="current-password" placeholder="Salasana" autofocus>
+  <button>Avaa</button></form>
+  <p class="err" id="gerr"></p>
+</div>
+<div id="app" hidden>
+  <header><h1>Projektit</h1><span id="updated"></span><button id="refresh" class="refresh">Päivitä</button></header>
+  <div class="summary" id="sum"></div>
+  <div class="hint">Napauta projektia nähdäksesi yksityiskohdat. Valmiusaste on arvio: valmiit työt (suljetut issuet tai yhdistetyt PR:t) suhteessa kaikkiin. Harmaa = jonossa odottamassa vuoroaan, sininen = odottaa sinun päätöstäsi. Kone kokoaa tiedot 15 minuutin välein.</div>
+  <main id="list"></main>
+  <div class="foot"><button id="logout">Unohda salasana tältä laitteelta</button></div>
+</div>
+<script>
+const LS = 'projektitaulu.pw';
+let key = null, keySalt = null, pw = localStorage.getItem(LS);
+const $ = id => document.getElementById(id);
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function md(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
+  .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+  .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'); }
+function ago(t) {
+  if (!t) return '—';
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'juuri nyt'; if (m < 60) return m + ' min sitten';
+  const h = Math.floor(m / 60); if (h < 24) return h + ' h sitten';
+  const d = Math.floor(h / 24); return d + ' pv sitten';
+}
+async function derive(pass, saltB64, iter) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(saltB64), iterations: iter },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+}
+async function fetchData() {
+  const r = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('data ' + r.status);
+  return r.json();
+}
+async function decrypt(p, pass) {
+  if (!key || keySalt !== p.salt) { key = await derive(pass, p.salt, p.iter); keySalt = p.salt; }
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(p.iv) }, key, b64(p.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+const ORDER = { red: 1, owner: 2, yellow: 3, queue: 4, green: 5 };
+const STATE = { green: 'Valmis – ei avoimia töitä', yellow: 'Työ käynnissä', red: 'Pysähtynyt – avoimia töitä, ei toimintaa yli 2 h', owner: 'Odottaa sinun päätöstäsi' };
+function render(d) {
+  const ps = [...d.projects].sort((a, b) => (b.attention - a.attention) || (ORDER[a.light] - ORDER[b.light]) || ((b.lastActivity || 0) - (a.lastActivity || 0)));
+  const c = { green: 0, yellow: 0, red: 0, owner: 0, queue: 0, a: 0 };
+  ps.forEach(p => { c[p.light]++; if (p.attention) c.a++; });
+  $('sum').innerHTML = (c.a ? `<span class="pill" style="color:var(--attn)">❗ ${c.a} vaatii sinua</span>` : '') +
+    `<span class="pill">🔴 ${c.red}</span><span class="pill">🟡 ${c.yellow}</span><span class="pill">🟢 ${c.green}</span>` +
+    (c.owner ? `<span class="pill">🔵 ${c.owner} odottaa sinua</span>` : '') + (c.queue ? `<span class="pill">⚪ ${c.queue} jonossa</span>` : '');
+  const open = new Set([...document.querySelectorAll('.card[open]')].map(e => e.dataset.n));
+  $('list').innerHTML = ps.map(p => {
+    const live = p.working.length > 0;
+    const state = p.attention ? `Vaatii sinua: ${p.waiting[0].who}` :
+      p.light === 'yellow' && live ? `Työ käynnissä (${p.working.length} bottia)` :
+      p.light === 'yellow' ? 'Työ kesken – avoimia PR:iä' :
+      p.light === 'queue' ? `Jonossa (P${p.prio}) – vuoro tulee, kun P1-töitä vapautuu` : STATE[p.light];
+    const attn = p.waiting.map(w => `<div class="box attnbox"><div class="who">❗ ${esc(w.who)} · ${ago(w.at)}</div>${md(w.msg)}</div>`).join('');
+    const work = p.working.map(w => `<div class="box"><div class="who">🟡 ${esc(w.who)} · ${ago(w.at)}</div>${md(w.msg)}</div>`).join('');
+    const latest = !p.waiting.length && !p.working.length && p.latest
+      ? `<div class="box"><div class="who">Viimeisin: ${esc(p.latest.who)} · ${ago(p.latest.at)}</div>${md(p.latest.msg)}</div>` : '';
+    const prs = p.prs.length ? `<details><summary>Avoimet PR:t (${p.openPRs})</summary><ul>${p.prs.map(x =>
+      `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">#${x.n}</a> ${esc(x.t)}${x.d ? ' <span class="muted">(luonnos)</span>' : ''}</li>`).join('')}${p.openPRs > p.prs.length ? `<li class="muted">…ja ${p.openPRs - p.prs.length} muuta</li>` : ''}</ul></details>` : '';
+    const counts = [p.openPRs ? `${p.openPRs} PR${p.draftPRs ? ` (${p.draftPRs} luonnosta)` : ''}` : '0 PR',
+      p.openIssues != null ? `${p.openIssues} avointa / ${p.closedIssues ?? 0} suljettua issueta` : null,
+      'toimintaa ' + ago(p.lastActivity)].filter(Boolean).join(' · ');
+    const pct = p.progress == null ? '–' : p.progress + ' %';
+    const est = p.estimate
+      ? `<div class="counts">Istunnon arvio${p.estimate.date ? ' ' + esc(p.estimate.date) : ''}: ${esc(p.estimate.why || '')}${p.progressCalc != null ? ` · issueista laskettu ${p.progressCalc} %` : ''}</div>`
+      : (p.progressCalc != null ? '<div class="counts">Valmius laskettu issueista ja PR:istä (istunnon arviota ei vielä ole)</div>' : '');
+    const link = p.url ? `<div class="counts"><a href="${esc(p.url)}" target="_blank" rel="noopener">Avaa GitHubissa</a></div>` : '';
+    return `<details class="card" data-n="${esc(p.name)}"${open.has(p.name) ? ' open' : ''}><summary>
+      <div class="row"><span class="light ${p.light}${live ? ' live' : ''}"></span><span class="name">${esc(p.name)}</span>
+      ${p.attention ? '<span class="attn" title="Vaatii huomiotasi">!</span>' : ''}<span class="pct">${pct}</span></div>
+      <div class="bar"><i style="width:${p.progress ?? 0}%"></i></div>
+      <div class="state">${esc(state)}</div></summary>
+      <div class="body">${est}<div class="counts">${esc(counts)}</div>${attn}${work}${latest}${prs}${link}</div></details>`;
+  }).join('');
+  const old = Date.now() - d.generatedAt > 40 * 60000; // kone kokoaa tiedot 15 minuutin välein
+  $('updated').textContent = 'Päivitetty ' + ago(d.generatedAt) + (old ? ' – kone ehkä pois päältä' : '');
+  $('updated').className = old ? 'old' : '';
+  document.title = (c.a ? `(${c.a}) ` : '') + 'Projektitaulu';
+  window._last = d;
+}
+async function load() {
+  try {
+    const p = await fetchData();
+    const d = await decrypt(p, pw);
+    $('gate').hidden = true; $('app').hidden = false;
+    render(d);
+  } catch (e) {
+    if (e.name === 'OperationError') { localStorage.removeItem(LS); pw = null; key = null; showGate('Väärä salasana.'); }
+    else if ($('app').hidden) showGate('Tietoja ei saatu: ' + e.message);
+  }
+}
+function showGate(msg) { $('app').hidden = true; $('gate').hidden = false; $('gerr').textContent = msg || ''; }
+$('f').onsubmit = e => { e.preventDefault(); pw = $('pw').value; if (!pw) return; localStorage.setItem(LS, pw); $('gerr').textContent = 'Avataan…'; load(); };
+$('logout').onclick = () => { localStorage.removeItem(LS); pw = null; key = null; showGate(); };
+$('refresh').onclick = async () => {
+  const b = $('refresh'); b.disabled = true; b.textContent = 'Päivitetään…';
+  await load();
+  b.disabled = false; b.textContent = 'Päivitä';
+};
+// Tiedot haetaan vain avattaessa ja Päivitä-napista. Tämä ajastin vain laskee "x min sitten" -tekstit uudelleen ilman verkkohakua.
+if (pw) load(); else showGate();
+setInterval(() => { if (window._last && !$('app').hidden) render(window._last); }, 60000);
+</script>
+</body>
+</html>
